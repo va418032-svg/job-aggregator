@@ -256,7 +256,17 @@ uv run pytest -q
 - статистика: медианы, топ навыков, регионы, timeline;
 - рендер дашборда и страницы вакансии.
 
-Тесты можно прогнать на SQLite и на PostgreSQL. Для второго варианта примените миграции и задайте `TEST_DATABASE_URL`:
+Тесты можно прогнать на SQLite и на PostgreSQL. Для второго варианта поднимите
+контейнер с базой, создайте тестовую БД, примените миграции и задайте `TEST_DATABASE_URL`:
+
+```bash
+docker compose up -d db
+docker compose exec -T db createdb -U job_aggregator job_aggregator_test
+export DATABASE_URL=postgresql+psycopg://job_aggregator:job_aggregator@localhost:5434/job_aggregator_test
+export TEST_DATABASE_URL=$DATABASE_URL
+uv run alembic upgrade head
+uv run pytest -q
+```
 
 ## Деплой
 
