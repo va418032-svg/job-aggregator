@@ -1,0 +1,54 @@
+name: job-aggregator
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: job_aggregator
+      POSTGRES_USER: job_aggregator
+      POSTGRES_PASSWORD: job_aggregator
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U job_aggregator -d job_aggregator"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://job_aggregator:job_aggregator@db:5432/job_aggregator
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://job_aggregator:job_aggregator@db:5432/job_aggregator
+      CORS_ORIGINS: "*"
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    build: .
+    command: ["python", "-m", "app.worker"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://job_aggregator:job_aggregator@db:5432/job_aggregator
+      PARSE_INTERVAL_HOURS: "6"
+      PARSE_LIMIT: "100"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  pgdata:
