@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Страница не найдена — Job Aggregator{% endblock %}
+
+{% block content %}
+<section class="panel empty-page">
+    <p class="eyebrow">404</p>
+    <h1>Страница не найдена</h1>
+    <p class="muted">{{ message or "Такой страницы нет." }}</p>
+    <a class="button" href="/">Вернуться на дашборд</a>
+</section>
+{% endblock %}

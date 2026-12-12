@@ -1,0 +1,345 @@
+{% extends "base.html" %}
+{% block title %}Аналитика IT-вакансий — Job Aggregator{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div>
+        <p class="eyebrow">ETL · FastAPI · PostgreSQL</p>
+        <h1>Аналитика IT-вакансий</h1>
+        <p class="hero-text">
+            Собираем вакансии из открытых данных, очищаем, дедуплицируем и показываем
+            зарплаты, навыки и распределение по регионам.
+        </p>
+    </div>
+    <div class="hero-badge">
+        <span class="pulse"></span>
+        <span>Данные обновляются автоматически</span>
+    </div>
+</section>
+
+<section class="stats-grid">
+    <article class="stat-card">
+        <span class="stat-label">Вакансий</span>
+        <strong class="stat-value">{{ summary.total_vacancies|number }}</strong>
+        <span class="stat-note">в базе</span>
+    </article>
+    <article class="stat-card">
+        <span class="stat-label">Компаний</span>
+        <strong class="stat-value">{{ summary.companies|number }}</strong>
+        <span class="stat-note">работодателей</span>
+    </article>
+    <article class="stat-card">
+        <span class="stat-label">Регионов</span>
+        <strong class="stat-value">{{ summary.regions|number }}</strong>
+        <span class="stat-note">присутствия</span>
+    </article>
+    <article class="stat-card">
+        <span class="stat-label">Медианная зарплата</span>
+        <strong class="stat-value">{{ summary.median_salary|number }} <small>₽</small></strong>
+        <span class="stat-note">по указанным вилкам</span>
+    </article>
+    <article class="stat-card stat-card-muted">
+        <span class="stat-label">Обновлено</span>
+        <strong class="stat-value stat-value-small">{{ summary.last_parse_at|datetime_ru }}</strong>
+        <span class="stat-note">
+            {% if summary.last_parse_status == "success" %}парсер отработал без ошибок
+            {% elif summary.last_parse_status == "partial" %}часть запросов с ошибками
+            {% elif summary.last_parse_status == "failed" %}последний запуск неудачный
+            {% else %}запусков пока не было{% endif %}
+        </span>
+    </article>
+</section>
+
+{% if not summary.total_vacancies %}
+<div class="notice">
+    <strong>Данных пока нет.</strong>
+    Запустите сбор: <code>uv run python -m app.cli parse</code>, затем обновите страницу.
+</div>
+{% endif %}
+
+<section class="panel filters-panel">
+    <form class="filters" method="get" action="/">
+        <label class="field field-wide">
+            <span>Поиск</span>
+            <input type="text" name="q" value="{{ filters.q or '' }}" placeholder="Например, Python или FastAPI">
+        </label>
+        <label class="field">
+            <span>Регион</span>
+            <select name="region">
+                <option value="">Все регионы</option>
+                {% for option in region_options %}
+                <option value="{{ option }}" {% if filters.region == option %}selected{% endif %}>{{ option }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="field">
+            <span>Навык</span>
+            <select name="skill">
+                <option value="">Любой навык</option>
+                {% for option in skill_options %}
+                <option value="{{ option }}" {% if filters.skill == option %}selected{% endif %}>{{ option }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="field field-small">
+            <span>Зарплата от</span>
+            <input type="number" name="salary_min" min="0" step="1000" value="{{ filters.salary_min if filters.salary_min is not none else '' }}" placeholder="100000">
+        </label>
+        <label class="field">
+            <span>Формат</span>
+            <select name="remote">
+                <option value="" {% if not filters.remote %}selected{% endif %}>Любой</option>
+                <option value="true" {% if filters.remote %}selected{% endif %}>Удалённо</option>
+            </select>
+        </label>
+        <div class="filter-actions">
+            <button class="button" type="submit">Показать</button>
+            <a class="button button-ghost" href="/">Сбросить</a>
+        </div>
+    </form>
+</section>
+
+<section class="panel">
+    <div class="section-head">
+        <div>
+            <h2>Вакансии</h2>
+            <p class="muted">Найдено {{ total|number }}{% if pages %} · страница {{ page }} из {{ pages }}{% endif %}</p>
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+            <tr>
+                <th>Вакансия</th>
+                <th>Регион</th>
+                <th>Зарплата</th>
+                <th>Формат</th>
+                <th>Дата</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for vacancy in vacancies %}
+            <tr>
+                <td>
+                    <a class="vacancy-title" href="/vacancies/{{ vacancy.id }}">{{ vacancy.title }}</a>
+                    <div class="muted company">{{ vacancy.company_name }}</div>
+                    {% if vacancy.skills %}
+                    <div class="chips">
+                        {% for skill in vacancy.skills[:5] %}
+                        <span class="chip">{{ skill.name }}</span>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </td>
+                <td class="nowrap">{{ vacancy.region_name or "—" }}</td>
+                <td class="nowrap salary">{{ vacancy|salary }}</td>
+                <td>
+                    {% if vacancy.remote %}<span class="badge badge-green">удалённо</span>
+                    {% else %}<span class="muted">офис / гибрид</span>{% endif %}
+                </td>
+                <td class="nowrap muted">{{ vacancy.published_at|date_ru }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5" class="empty">Ничего не найдено. Попробуйте изменить фильтры.</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if pages > 1 %}
+    <nav class="pagination">
+        {% if page > 1 %}
+        <a class="button button-ghost" href="{{ request.url.include_query_params(page=page - 1) }}">← Назад</a>
+        {% else %}
+        <span class="button button-ghost is-disabled">← Назад</span>
+        {% endif %}
+        <span class="pagination-info">{{ page }} / {{ pages }}</span>
+        {% if page < pages %}
+        <a class="button button-ghost" href="{{ request.url.include_query_params(page=page + 1) }}">Вперёд →</a>
+        {% else %}
+        <span class="button button-ghost is-disabled">Вперёд →</span>
+        {% endif %}
+    </nav>
+    {% endif %}
+</section>
+
+<section class="charts">
+    <article class="panel chart-card">
+        <div class="section-head">
+            <div>
+                <h2>Топ навыков</h2>
+                <p class="muted">Как часто технология встречается в вакансиях</p>
+            </div>
+        </div>
+        <div class="chart-wrap"><canvas id="topSkillsChart"></canvas></div>
+    </article>
+
+    <article class="panel chart-card">
+        <div class="section-head">
+            <div>
+                <h2>Зарплата по навыкам</h2>
+                <p class="muted">Медиана по указанным вилкам</p>
+            </div>
+        </div>
+        <div class="chart-wrap"><canvas id="salaryChart"></canvas></div>
+    </article>
+
+    <article class="panel chart-card">
+        <div class="section-head">
+            <div>
+                <h2>Динамика публикаций</h2>
+                <p class="muted">Последние 30 дней по дате публикации</p>
+            </div>
+        </div>
+        <div class="chart-wrap"><canvas id="timelineChart"></canvas></div>
+    </article>
+
+    <article class="panel chart-card">
+        <div class="section-head">
+            <div>
+                <h2>Регионы</h2>
+                <p class="muted">Больше всего вакансий в выборке</p>
+            </div>
+        </div>
+        <div class="chart-wrap"><canvas id="regionsChart"></canvas></div>
+    </article>
+</section>
+
+<script id="chart-data" type="application/json">{{ chart_data|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script>
+    (function () {
+        const data = JSON.parse(document.getElementById("chart-data").textContent);
+        const grid = {color: "rgba(148, 163, 184, 0.18)"};
+        const ticks = {color: "#64748b", font: {size: 11}};
+        const base = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {legend: {display: false}},
+        };
+
+        function mount(id, config) {
+            const canvas = document.getElementById(id);
+            if (canvas) new Chart(canvas, config);
+        }
+
+        function trimLabel(value, limit = 24) {
+            const label = String(value);
+            return label.length > limit ? label.slice(0, limit - 1) + "…" : label;
+        }
+
+        mount("topSkillsChart", {
+            type: "bar",
+            data: {
+                labels: data.top_skills.labels,
+                datasets: [{
+                    data: data.top_skills.values,
+                    backgroundColor: "#6366f1",
+                    borderRadius: 6,
+                    barThickness: 16,
+                }],
+            },
+            options: {
+                ...base,
+                indexAxis: "y",
+                scales: {
+                    x: {beginAtZero: true, grid: grid, ticks: ticks},
+                    y: {
+                        grid: {display: false},
+                        ticks: {...ticks, autoSkip: false, callback: (value) => trimLabel(value)},
+                    },
+                },
+            },
+        });
+
+        mount("salaryChart", {
+            type: "bar",
+            data: {
+                labels: data.salary_by_skill.labels,
+                datasets: [{
+                    data: data.salary_by_skill.values,
+                    backgroundColor: "rgba(14, 165, 233, 0.75)",
+                    borderRadius: 8,
+                    barThickness: 16,
+                }],
+            },
+            options: {
+                ...base,
+                indexAxis: "y",
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        grid: grid,
+                        ticks: {
+                            ...ticks,
+                            callback: (value) => Number(value).toLocaleString("ru-RU"),
+                        },
+                    },
+                    y: {
+                        grid: {display: false},
+                        ticks: {...ticks, autoSkip: false, callback: (value) => trimLabel(value)},
+                    },
+                },
+                plugins: {
+                    legend: {display: false},
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => "Медиана: " + Number(ctx.parsed.x).toLocaleString("ru-RU") + " ₽",
+                        },
+                    },
+                },
+            },
+        });
+
+        mount("timelineChart", {
+            type: "line",
+            data: {
+                labels: data.timeline.labels,
+                datasets: [{
+                    data: data.timeline.values,
+                    borderColor: "#6366f1",
+                    backgroundColor: "rgba(99, 102, 241, 0.12)",
+                    fill: true,
+                    tension: 0.35,
+                    pointRadius: 2,
+                    pointHoverRadius: 4,
+                }],
+            },
+            options: {
+                ...base,
+                scales: {
+                    x: {grid: {display: false}, ticks: ticks},
+                    y: {beginAtZero: true, grid: grid, ticks: ticks},
+                },
+            },
+        });
+
+        mount("regionsChart", {
+            type: "bar",
+            data: {
+                labels: data.regions.labels,
+                datasets: [{
+                    data: data.regions.values,
+                    backgroundColor: "rgba(16, 185, 129, 0.7)",
+                    borderRadius: 6,
+                    barThickness: 16,
+                }],
+            },
+            options: {
+                ...base,
+                indexAxis: "y",
+                scales: {
+                    x: {beginAtZero: true, grid: grid, ticks: ticks},
+                    y: {grid: {display: false}, ticks: ticks},
+                },
+            },
+        });
+    })();
+</script>
+{% endblock %}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="ETL-пайплайн, API и дашборд для аналитики IT-вакансий из открытых данных">
+    <title>{% block title %}Job Aggregator{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+</head>
+<body>
+<header class="topbar">
+    <div class="container topbar-inner">
+        <a class="brand" href="/">
+            <span class="brand-mark">JA</span>
+            <span>Job<span class="brand-accent">Aggregator</span></span>
+        </a>
+        <nav class="nav">
+            <a href="/">Дашборд</a>
+            <a href="/docs">API</a>
+            <a href="https://github.com/va418032-svg/job-aggregator" target="_blank" rel="noopener">GitHub</a>
+        </nav>
+    </div>
+</header>
+
+<main class="container main">
+    {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+    <div class="container footer-inner">
+        <p>Источник данных: <a href="https://trudvsem.ru" target="_blank" rel="noopener">портал «Работа России»</a>, открытые данные. Проект не связан с порталом.</p>
+        <p>FastAPI · PostgreSQL · SQLAlchemy · Docker</p>
+    </div>
+</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

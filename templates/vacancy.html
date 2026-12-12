@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ vacancy.title }} — Job Aggregator{% endblock %}
+
+{% block content %}
+<a class="back-link" href="/">← Ко всем вакансиям</a>
+
+<article class="panel detail">
+    <div class="detail-head">
+        <div>
+            <p class="eyebrow">{{ vacancy.company_name }}</p>
+            <h1>{{ vacancy.title }}</h1>
+            <div class="chips">
+                {% if vacancy.remote %}<span class="badge badge-green">удалённо</span>{% endif %}
+                {% if vacancy.experience %}<span class="badge">{{ vacancy.experience }}</span>{% endif %}
+                {% for skill in vacancy.skills %}
+                <span class="chip">{{ skill.name }}</span>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="detail-salary">{{ vacancy|salary }}</div>
+    </div>
+
+    <dl class="meta-grid">
+        <div><dt>Регион</dt><dd>{{ vacancy.region_name or "—" }}</dd></div>
+        <div><dt>График</dt><dd>{{ vacancy.schedule or "—" }}</dd></div>
+        <div><dt>Опубликовано</dt><dd>{{ vacancy.published_at|date_ru }}</dd></div>
+        <div><dt>Источник</dt><dd>{{ vacancy.source }}</dd></div>
+    </dl>
+
+    {% if vacancy.description %}
+    <section class="description">
+        <h2>Описание</h2>
+        <div class="description-text">{{ vacancy.description }}</div>
+    </section>
+    {% endif %}
+
+    <div class="detail-actions">
+        <a class="button" href="{{ vacancy.url }}" target="_blank" rel="noopener">Открыть на «Работе России»</a>
+        <span class="muted">ID источника: {{ vacancy.source_id }}</span>
+    </div>
+</article>
+{% endblock %}
